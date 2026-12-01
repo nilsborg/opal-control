@@ -151,8 +151,18 @@ final class Preview: ObservableObject, @unchecked Sendable {
     private let queue = DispatchQueue(label: "preview")
     var onStarted: (@MainActor () -> Void)?
 
+    private var wanted = false   // only touched on `queue`
+
     func start() {
+        queue.async { self.wanted = true }
+        AVCaptureDevice.requestAccess(for: .video) { granted in
+            if granted { self.run() }
+        }
+    }
+
+    private func run() {
         queue.async {
+            guard self.wanted else { return }   // closed while macOS was asking for access
             if self.session.inputs.isEmpty {
                 guard let device = AVCaptureDevice.DiscoverySession(deviceTypes: [.external], mediaType: .video, position: .unspecified)
                     .devices.first(where: { $0.localizedName.localizedCaseInsensitiveContains("Opal C1") }),
@@ -160,6 +170,11 @@ final class Preview: ObservableObject, @unchecked Sendable {
                       self.session.canAddInput(input) else { return }
                 self.session.sessionPreset = .hd1280x720
                 self.session.addInput(input)
+                // Mirror the preview only; other apps still get the normal image.
+                for connection in self.session.connections where connection.isVideoMirroringSupported {
+                    connection.automaticallyAdjustsVideoMirroring = false
+                    connection.isVideoMirrored = true
+                }
             }
             self.session.startRunning()
             // Some cameras reset controls when streaming starts; re-apply to be safe.
@@ -169,6 +184,7 @@ final class Preview: ObservableObject, @unchecked Sendable {
 
     func stop() {
         queue.async {
+            self.wanted = false
             self.session.stopRunning()
             self.session.inputs.forEach(self.session.removeInput)
         }
@@ -242,7 +258,7 @@ struct ContentView: View {
             } else {
                 if showPreview {
                     PreviewView(session: preview.session)
-                        .aspectRatio(16 / 9, contentMode: .fit)
+                        .frame(width: 348, height: 196)   // full menu width; a flexible height gets squeezed to nothing
                         .clipShape(RoundedRectangle(cornerRadius: 8))
                         .onAppear { finder.previewStarted(); preview.onStarted = { model.applyAll() }; preview.start() }
                         .onDisappear { preview.stop(); finder.previewStopped() }

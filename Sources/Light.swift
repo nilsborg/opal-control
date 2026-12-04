@@ -150,6 +150,20 @@ final class Finder: NSObject, @preconcurrency NetServiceBrowserDelegate, @precon
             try? await Task.sleep(for: .seconds(2))
         }
     }
+    // Desk monitor plugged in → light on (last brightness/colour); unplugged → off. Only on changes, not at launch.
+    // ponytail: matches any display named "LG…"; make it a setting if another LG screen shows up.
+    func watchMonitor() {
+        func docked() -> Bool { NSScreen.screens.contains { $0.localizedName.hasPrefix("LG") } }
+        var was = docked()
+        NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { _ in
+            MainActor.assumeIsolated {
+                let now = docked()
+                guard now != was else { return }
+                was = now
+                for l in self.lights { Task { await l.refresh(); l.set { $0.on = now ? 1 : 0 } } }
+            }
+        }
+    }
     func refresh() { for l in lights { Task { await l.refresh() } } }
 
     func netServiceBrowser(_ b: NetServiceBrowser, didFind s: NetService, moreComing: Bool) {

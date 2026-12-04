@@ -299,7 +299,7 @@ struct OpalControlApp: App {
     init() {
         let f = Finder()
         _finder = State(initialValue: f)
-        if CommandLine.arguments.contains("--check") { Task { await check(f) } } else { Task { await f.watchCamera() } }
+        if CommandLine.arguments.contains("--check") { Task { await check(f) } } else { f.watchMonitor(); Task { await f.watchCamera() } }
     }
 
     var body: some Scene {

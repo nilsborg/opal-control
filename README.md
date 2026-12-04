@@ -20,6 +20,8 @@ The C1 forgets its white balance and exposure whenever an app starts or stops us
 
 **Calls.** When another app starts using the Opal, the light switches to Meeting. When that app lets go of the camera, the light returns to its earlier state. If you switch the light off during a call, it stays off.
 
+**Desk monitor.** Plugging in a display whose name starts with "LG" switches the light on at its last brightness and colour. Unplugging it switches the light off.
+
 **Camera.** Set white balance, exposure, brightness, contrast, saturation and focus, with an optional live preview. The app writes your settings back each time the camera resets them.
 
 ## Requirements
